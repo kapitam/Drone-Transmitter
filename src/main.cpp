@@ -1,32 +1,52 @@
 #include <Arduino.h>
-// Read analog inputs A0 and A1 on Arduino Nano
-// Outputs values to Serial Monitor
+#include <SPI.h>
+#include <RF24.h>
+
+// CE, CSN
+RF24 radio(9, 10);
+
+const byte address[6] = "00001";
 
 const int pinA0 = A0;
 const int pinA1 = A1;
 const int pinA2 = A2;
 const int pinA4 = A4;
 
+// Data structure (8 bytes total)
+struct ControlPacket {
+  uint16_t ch0;
+  uint16_t ch1;
+  uint16_t ch2;
+  uint16_t ch3;
+};
+
+ControlPacket data;
 
 void setup() {
-  Serial.begin(115200);  // Faster and cleaner than 9600
+  Serial.begin(115200);
+
+  radio.begin();
+  radio.setDataRate(RF24_1MBPS);     // Stable choice
+  radio.setPALevel(RF24_PA_LOW);     // Adjust if needed
+  radio.setChannel(108);             // Avoid WiFi overlap
+  radio.openWritingPipe(address);
+  radio.stopListening();             // Set as transmitter
 }
 
 void loop() {
-  int valueA0 = analogRead(pinA0);  // 0–1023
-  int valueA1 = analogRead(pinA1);  // 0–1023
-  int valueA3 = analogRead(pinA2);  // 0–1023
-  int valueA4 = analogRead(pinA4);  // 0–1023
 
-  Serial.print("A0: ");
-  Serial.print(valueA0);
-  Serial.print(" | A1: ");
-  Serial.print(valueA1);
-  Serial.print(" | A2: ");
-  Serial.print(valueA3);
-  Serial.print(" | A4: ");
-  Serial.println(valueA4);
+  data.ch0 = analogRead(pinA0);
+  data.ch1 = analogRead(pinA1);
+  data.ch2 = analogRead(pinA2);
+  data.ch3 = analogRead(pinA4);
 
-  
-  delay(100);  // 10 readings per second
+  bool success = radio.write(&data, sizeof(data));
+
+  if (success) {
+    Serial.println("Sent");
+  } else {
+    Serial.println("Failed");
+  }
+
+  delay(10);  // 100Hz update rate
 }
